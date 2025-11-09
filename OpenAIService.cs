@@ -2,6 +2,7 @@
 using OpenAI.Chat;
 using System;
 using System.Collections.Generic;
+using System.Net.Http; // 🔹 Mejora: para capturar errores de red
 using System.Threading.Tasks;
 
 namespace ChatIA
@@ -53,16 +54,25 @@ namespace ChatIA
 
                 return textoRespuesta;
             }
+            // 🔹 Mejora: Manejo de errores específicos
+            catch (HttpRequestException)
+            {
+                return "No se pudo conectar. Intenta de nuevo.";
+            }
+            catch (TaskCanceledException)
+            {
+                return "Tiempo de espera agotado. Reintenta.";
+            }
             catch (Exception ex)
             {
                 if (ex.Message.Contains("401"))
-                    return " API key inválida o ausente.";
+                    return "API key inválida o ausente.";
                 else if (ex.Message.Contains("429"))
-                    return " Límite alcanzado, espera unos segundos.";
+                    return "Límite alcanzado, espera unos segundos.";
                 else if (ex.Message.Contains("5"))
-                    return " Servicio ocupado. Reintenta más tarde.";
+                    return "Servicio ocupado. Reintenta más tarde.";
                 else
-                    return $" Error al conectar con OpenAI: {ex.Message}";
+                    return $"Error al conectar con OpenAI: {ex.Message}";
             }
         }
 
@@ -80,4 +90,5 @@ namespace ChatIA
         public List<ChatMessage> ObtenerHistorial() => _historial;
     }
 }
+
 

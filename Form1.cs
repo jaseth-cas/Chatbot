@@ -14,6 +14,7 @@ namespace ChatIA
         {
             InitializeComponent();
             LblEsta.Text = "Listo"; // Estado inicial
+            this.Load += Chatbot_Load; // Asigna el evento al cargar
         }
 
         // Evento del botón Enviar
@@ -44,11 +45,23 @@ namespace ChatIA
                 return;
             }
 
+            // 🔹 Validar longitud máxima
+            if (mensaje.Length > 1000)
+            {
+                MessageBox.Show("El mensaje es demasiado largo (máx. 1000 caracteres).", "Aviso",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // 🔹 Normalizar saltos de línea
+            mensaje = mensaje.Replace("\r\n", "\n");
+
             try
             {
                 enviando = true;
                 BtnEnv.Enabled = false;
                 LblEsta.Text = "Enviando…";
+                Cursor = Cursors.WaitCursor;
 
                 TxtBox_Hist.AppendText($"Tú: {mensaje}\r\n");
 
@@ -56,6 +69,7 @@ namespace ChatIA
 
                 TxtBox_Hist.AppendText($"Asistente: {respuesta}\r\n\r\n");
                 LblEsta.Text = "Listo";
+                await Task.Delay(1000);
             }
             catch (Exception ex)
             {
@@ -66,17 +80,38 @@ namespace ChatIA
                 enviando = false;
                 BtnEnv.Enabled = true;
                 Txtprompt.Clear();
+                Cursor = Cursors.Default;
             }
         }
 
-        // Botón Limpiar
-        private void BtnLimp_Click(object sender, EventArgs e)
+        // Botón Limpiar (reinicia todo el chat)
+        private async void BtnLimp_Click(object sender, EventArgs e)
         {
-            TxtBox_Hist.Clear();
-            Txtprompt.Clear();
-            openAI.LimpiarHistorial();
-            LblEsta.Text = "Historial borrado";
+            try
+            {
+                // Limpia el historial interno y los campos
+                TxtBox_Hist.Clear();
+                Txtprompt.Clear();
+                openAI.LimpiarHistorial();
+
+                // Mensaje de bienvenida (como al iniciar)
+                TxtBox_Hist.AppendText("🤖 Bienvenido al Chat IA\n");
+                TxtBox_Hist.AppendText("Conectando al servidor de OpenAI...\n\n");
+                LblEsta.Text = "Conectando...";
+
+                // Realiza una prueba rápida de conexión
+                string respuesta = await openAI.EnviarMensajeAsync("Hola, ¿estás ahí?");
+                TxtBox_Hist.AppendText($"Asistente: {respuesta}\r\n\r\n");
+
+                LblEsta.Text = "Listo ✅";
+            }
+            catch (Exception ex)
+            {
+                TxtBox_Hist.AppendText("❌ No se pudo reconectar al asistente.\r\n");
+                LblEsta.Text = $"Error: {ex.Message}";
+            }
         }
+
 
         // Botón Copiar (opcional)
         private void BtnCop_Click(object sender, EventArgs e)
@@ -86,13 +121,9 @@ namespace ChatIA
             for (int i = historial.Count - 1; i >= 0; i--)
             {
                 var mensaje = historial[i];
-
-                // Verifica si el mensaje es del asistente
                 if (mensaje is AssistantChatMessage)
                 {
-                    // Cada mensaje tiene un Content que puede tener múltiples partes (normalmente una sola)
                     string texto = mensaje.Content?[0]?.Text ?? "";
-
                     if (!string.IsNullOrEmpty(texto))
                     {
                         Clipboard.SetText(texto);
@@ -101,11 +132,35 @@ namespace ChatIA
                     }
                 }
             }
-
             LblEsta.Text = "Nada que copiar.";
         }
 
+        // 🟢 Prueba automática y bienvenida al cargar el formulario
+        private async void Chatbot_Load(object sender, EventArgs e)
+        {
+            try
+            {
+                LblEsta.Text = "Conectando con el asistente...";
+                TxtBox_Hist.AppendText("🤖 Bienvenido al Chat IA\n");
+                TxtBox_Hist.AppendText("Conectando al servidor de OpenAI...\n\n");
+
+                var respuesta = await openAI.EnviarMensajeAsync("Hola, ¿estás ahí?");
+                TxtBox_Hist.AppendText($"Asistente: {respuesta}\r\n\r\n");
+                LblEsta.Text = "Listo ✅";
+            }
+            catch (Exception ex)
+            {
+                LblEsta.Text = $"Error en prueba: {ex.Message}";
+                TxtBox_Hist.AppendText("❌ No se pudo conectar al asistente.\r\n");
+            } 
+        }
+
+        private void TxtBox_Hist_TextChanged(object sender, EventArgs e)
+        {
+
+        }
     }
 }
+
 
 
